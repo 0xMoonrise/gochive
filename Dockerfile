@@ -2,7 +2,7 @@ FROM golang:1.26.4-bookworm AS builder
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y unzip sudo
+RUN apt-get update && apt-get install -y unzip
 
 COPY setup.sh .
 RUN ./setup.sh

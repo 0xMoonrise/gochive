@@ -20,11 +20,15 @@ pdfium does not need to be installed. Thumbnails are rendered with the WebAssemb
 
 ## Setup
 
-`setup.sh` installs the build tools and the frontend dependencies that gochive needs at runtime: pdf.js, highlight.js, Mermaid, MathJax, marked, and DOMPurify. It downloads pinned versions of the frontend dependencies and places them under `/opt/gochive/lib`.
+`setup.sh` installs the frontend dependencies that gochive serves at runtime: the Mozilla PDF viewer (pdf.js), highlight.js, Mermaid, MathJax, marked, and DOMPurify. It downloads a pinned version of each and places them under `/opt/gochive/lib`. If a download fails, the installed files are left untouched.
 
 ```sh
 ./setup.sh
 ```
+
+Run it again at any time to repair the installation. To update a library, change its version at the top of the script and run it again.
+
+The script needs `curl`, `tar`, and `unzip`, and installs them with `dnf` or `apt` if they are missing. It does not install gcc or Go.
 
 ## Configuration
 
