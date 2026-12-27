@@ -7,9 +7,6 @@ sudo mkdir -p "${ROOT}/lib"
 sudo chown 1000:1000 -R "${ROOT}"
 
 PDF_VER="6.1.200"
-ARCH=$(uname -m)
-TMP=/tmp/pdfium
-mkdir -p "$TMP"
 
 NPM_PACKAGES=(
   "highlightjs|@highlightjs/cdn-assets|11.11.1|.|highlightjs"
@@ -19,7 +16,7 @@ NPM_PACKAGES=(
   "dompurify|dompurify|3.4.12|dist|dompurify"
 )
 
-for cmd in gcc pkg-config zip unzip wget make; do
+for cmd in gcc zip unzip wget make; do
     command -v "$cmd" >/dev/null 2>&1 || need_pkgs+=("$cmd")
 done
 
@@ -37,46 +34,6 @@ else
         exit 1
     fi
 fi
-
-case "$ARCH" in
-  x86_64)
-    TAR="pdfium-linux-x64.tgz"
-    ;;
-  aarch64)
-    TAR="pdfium-linux-arm64.tgz"
-    ;;
-  *)
-    echo "Architecture not supported: $ARCH"
-    exit 1
-    ;;
-esac
-
-wget -q \
-  "https://github.com/bblanchon/pdfium-binaries/releases/latest/download/$TAR" \
-  -O "/tmp/$TAR"
-
-tar -xzf "/tmp/$TAR" -C "$TMP"
-
-sudo cp "$TMP/lib/libpdfium.so" /usr/local/lib/
-sudo cp -r "$TMP/include/"* /usr/local/include/
-sudo mkdir -p /usr/local/lib/pkgconfig
-
-echo "/usr/local/lib" | sudo tee /etc/ld.so.conf.d/local.conf
-
-sudo ldconfig
-. "$TMP/VERSION"
-
-sudo tee /usr/local/lib/pkgconfig/pdfium.pc > /dev/null <<EOF
-prefix=/usr/local
-exec_prefix=\${prefix}
-libdir=\${exec_prefix}/lib
-includedir=\${prefix}/include
-Name: pdfium
-Description: PDFium
-Version: ${MAJOR}.${MINOR}.${BUILD}.${PATCH}
-Libs: -L\${libdir} -lpdfium
-Cflags: -I\${includedir}
-EOF
 
 wget -q "https://github.com/mozilla/pdf.js/releases/download/v${PDF_VER}/pdfjs-${PDF_VER}-dist.zip" -P /tmp/
 unzip -q "/tmp/pdfjs-${PDF_VER}-dist.zip" -d "${ROOT}/lib/pdfjs/"

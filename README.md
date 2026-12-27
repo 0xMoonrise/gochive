@@ -5,7 +5,7 @@ Gochive is a personal project to store, back up, and centralize PDF documents, b
 ## Features
 
 - Upload, search, favorite, edit, and delete files
-- PDF viewer (via pdf.js) with thumbnail generation
+- PDF viewer (via pdf.js) with thumbnail generation (via pdfium, embedded as WebAssembly)
 - Markdown viewer with syntax highlighting, Mermaid diagrams, and MathJax equations
 - Pluggable storage backend: local filesystem or S3-compatible storage
 - SQLite database, managed with goose migrations
@@ -14,11 +14,13 @@ Gochive is a personal project to store, back up, and centralize PDF documents, b
 ## Requirements
 
 - SQLite3
-- A C toolchain (gcc, pkg-config) for building against pdfium
+- A C compiler (gcc) to build the cgo dependencies: `mattn/go-sqlite3` and `chai2010/webp`
+
+pdfium does not need to be installed. Thumbnails are rendered with the WebAssembly build of pdfium that ships with [go-pdfium](https://github.com/klippa-app/go-pdfium). It is embedded in the `gochive` binary and runs on [wazero](https://wazero.io/), so there is no `libpdfium.so` to install or link against. The module has to be compiled once, which takes a few seconds. `gochive serve` does it in the background at startup, and the result is cached in the user cache directory (`~/.cache/gochive` on Linux) so later runs start much faster. The cache can be deleted at any time.
 
 ## Setup
 
-`setup.sh` installs the native and frontend dependencies that gochive needs at runtime: pdfium, pdf.js, highlight.js, Mermaid, MathJax, marked, and DOMPurify. It downloads pinned versions of each and places them under `/opt/gochive/lib`.
+`setup.sh` installs the build tools and the frontend dependencies that gochive needs at runtime: pdf.js, highlight.js, Mermaid, MathJax, marked, and DOMPurify. It downloads pinned versions of the frontend dependencies and places them under `/opt/gochive/lib`.
 
 ```sh
 ./setup.sh

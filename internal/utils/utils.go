@@ -9,14 +9,15 @@ import (
 	"time"
 
 	"github.com/chai2010/webp"
-	"github.com/klippa-app/go-pdfium"
 	"github.com/klippa-app/go-pdfium/requests"
-	"github.com/klippa-app/go-pdfium/single_threaded"
 )
 
-var pool pdfium.Pool
+// The cards are about 400px tall. This leaves room for wide and HiDPI screens.
+const (
+	thumbnailWidth     = 800
+	thumbnailMaxHeight = 1600
+)
 
-// var instance pdfium.Pdfium
 func MakeThumbnail(
 	reader io.ReadSeeker,
 	size int64,
@@ -24,7 +25,11 @@ func MakeThumbnail(
 	imageBuffer *bytes.Buffer,
 ) (err error) {
 
-	pool = single_threaded.Init(single_threaded.Config{})
+	pool, err := getPool()
+	if err != nil {
+		return
+	}
+
 	instance, err := pool.GetInstance(time.Second * 30)
 
 	if err != nil {
@@ -45,8 +50,9 @@ func MakeThumbnail(
 		Document: doc.Document,
 	})
 
-	pageRender, err := instance.RenderPageInDPI(&requests.RenderPageInDPI{
-		DPI: 200,
+	pageRender, err := instance.RenderPageInPixels(&requests.RenderPageInPixels{
+		Width:  thumbnailWidth,
+		Height: thumbnailMaxHeight,
 		Page: requests.Page{
 			ByIndex: &requests.PageByIndex{
 				Document: doc.Document,
@@ -58,6 +64,9 @@ func MakeThumbnail(
 	if err != nil {
 		return
 	}
+
+	// The image is backed by WebAssembly memory until Cleanup is called.
+	defer pageRender.Cleanup()
 
 	if err = webp.Encode(imageBuffer,
 		pageRender.Result.Image,

@@ -8,6 +8,7 @@ import (
 
 	"github.com/0xMoonrise/gochive/internal/core"
 	"github.com/0xMoonrise/gochive/internal/server"
+	"github.com/0xMoonrise/gochive/internal/utils"
 	"github.com/spf13/cobra"
 )
 
@@ -34,6 +35,8 @@ func newServerCmd() *cobra.Command {
 			}
 
 			slog.Info("server ready", "addr", addr)
+
+			go utils.WarmUpThumbnails()
 
 			server := server.NewServer(app)
 			if err := http.Serve(ln, server); err != nil {
