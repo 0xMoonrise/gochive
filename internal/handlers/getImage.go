@@ -24,21 +24,22 @@ func GetImage(app *core.App) http.HandlerFunc {
 		}
 
 		objKey := path.Join("images", paramID)
-		obj, err := app.Storage.GetItem(r.Context(), objKey)
+		content, err := app.Storage.OpenItem(r.Context(), objKey)
 		if err != nil {
 			slog.Warn("image not found", "error", err)
 			Error(w, http.StatusNotFound, "not found")
 			return
 		}
 
-		defer obj.Reader.Close()
+		defer content.Close()
 
 		// Every thumbnail is encoded as WebP.
-		obj.ContentType = "image/webp"
+		w.Header().Set("Content-Type", "image/webp")
+		// The browser keeps the image but asks if it changed before using it,
+		// so a regenerated thumbnail is visible right away.
+		w.Header().Set("Cache-Control", "private, no-cache")
 
-		if err := fromStorageObject(w, obj); err != nil {
-			slog.Error("failed to stream file to response", "error", err, "id", id)
-		}
-
+		// ServeContent answers 304 if the browser already has this version.
+		http.ServeContent(w, r, "", content.ModTime, content)
 	}
 }

@@ -263,11 +263,13 @@ function createCardElement(file) {
   if (filename.endsWith('.pdf')) {
     const img = document.createElement("img");
     img.className = "card-thumbnail";
+    img.loading = "lazy"; // must be set before src
     img.src = `images/${file.id}`;
     card.appendChild(img);
   } else if (filename.endsWith('.md')) {
     const iframe = document.createElement("iframe");
     iframe.className = "card-thumbnail";
+    iframe.loading = "lazy"; // each preview loads the whole Markdown viewer
     iframe.src = `/view/${file.id}`;
     iframe.scrolling = "no";
     card.appendChild(iframe);

@@ -5,13 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"html/template"
-	"io"
 	"log/slog"
 	"net/http"
-	"strconv"
 
 	"github.com/0xMoonrise/gochive/internal/config"
-	"github.com/0xMoonrise/gochive/internal/core"
 )
 
 func render(w http.ResponseWriter, tmpl *template.Template, name string, status int, data any) {
@@ -56,16 +53,4 @@ func lookupError(w http.ResponseWriter, err error, id int) {
 	}
 	slog.Error("cannot fetch the file from database", "error", err, "id", id)
 	Error(w, http.StatusInternalServerError, "something went wrong")
-}
-
-func fromStorageObject(w http.ResponseWriter, obj *core.Object) error {
-	w.Header().Set("Content-Type", obj.ContentType)
-	w.Header().Set("Content-Length", strconv.FormatInt(obj.Length, 10))
-	w.WriteHeader(http.StatusOK)
-
-	if _, err := io.Copy(w, obj.Reader); err != nil {
-		return err
-	}
-
-	return nil
 }

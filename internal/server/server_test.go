@@ -6,8 +6,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/0xMoonrise/gochive/internal/config"
 	"github.com/0xMoonrise/gochive/internal/core"
@@ -178,4 +181,31 @@ func TestFileSupportsRangeRequests(t *testing.T) {
 
 	req.Header.Set("Range", "bytes=999999-")
 	require.Equal(t, http.StatusRequestedRangeNotSatisfiable, send(h, req).Code)
+}
+
+func TestThumbnailIsNotSentAgainIfUnchanged(t *testing.T) {
+	root := t.TempDir()
+	app := core.NewApp()
+	app.Config = &config.Config{Mode: config.FS, Data: t.TempDir(), FS: config.FSClientConfig{Root: root}}
+	require.NoError(t, app.Run(core.StageDB, core.StageStorage))
+	t.Cleanup(func() { app.Cleanup() })
+	h := server.NewServer(app)
+	require.Equal(t, http.StatusOK, send(h, upload(t, "a.pdf", pdf)).Code)
+
+	req := httptest.NewRequest(http.MethodGet, "/images/1", nil)
+	w := send(h, req)
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Equal(t, "image/webp", w.Header().Get("Content-Type"))
+	require.Equal(t, "private, no-cache", w.Header().Get("Cache-Control"))
+	require.NotEmpty(t, w.Body.Bytes())
+
+	req.Header.Set("If-Modified-Since", w.Header().Get("Last-Modified"))
+	w = send(h, req)
+	require.Equal(t, http.StatusNotModified, w.Code)
+	require.Empty(t, w.Body.Bytes())
+
+	// A regenerated thumbnail has a newer date.
+	later := time.Now().Add(time.Minute)
+	require.NoError(t, os.Chtimes(filepath.Join(root, "images", "1"), later, later))
+	require.Equal(t, http.StatusOK, send(h, req).Code)
 }

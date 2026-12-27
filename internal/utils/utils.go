@@ -16,6 +16,8 @@ import (
 const (
 	thumbnailWidth     = 800
 	thumbnailMaxHeight = 1600
+	// At 100 the files are about three times larger with no visible benefit.
+	thumbnailQuality = 80
 )
 
 func MakeThumbnail(
@@ -70,7 +72,7 @@ func MakeThumbnail(
 
 	if err = webp.Encode(imageBuffer,
 		pageRender.Result.Image,
-		&webp.Options{Quality: 100}); err != nil {
+		&webp.Options{Quality: thumbnailQuality}); err != nil {
 		return
 	}
 
