@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"html/template"
 	"io"
 
@@ -29,8 +30,14 @@ type Object struct {
 	Reader      io.ReadCloser
 }
 
+// ErrNotFound is returned by a Store when the object does not exist.
+var ErrNotFound = errors.New("object not found")
+
 type Store interface {
+	// ItemSize returns the size of an object without reading it.
+	ItemSize(ctx context.Context, objKey string) (size int64, err error)
 	GetItem(ctx context.Context, objKey string) (obj *Object, err error)
 	PutItem(ctx context.Context, objKey string, obj *Object) (err error)
+	// DelItem succeeds if the object is already gone.
 	DelItem(ctx context.Context, objKey string) (err error)
 }

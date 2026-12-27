@@ -14,6 +14,7 @@ import (
 
 	"github.com/0xMoonrise/gochive/internal/core"
 	"github.com/0xMoonrise/gochive/internal/database"
+	"github.com/0xMoonrise/gochive/internal/utils"
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/spf13/cobra"
 	"golang.org/x/sync/errgroup"
@@ -85,6 +86,13 @@ func runBackup(ctx context.Context, app *core.App, backupPath string) error {
 		}
 	}
 
+	// Copy the database first: a file that cannot be copied must not leave the
+	// backup without it, and files uploaded meanwhile are not referenced by it.
+	dbBackupPath := filepath.Join(backupPath, "gochive.db")
+	if err := backupDatabase(ctx, app.DB.DB, dbBackupPath); err != nil {
+		return fmt.Errorf("backing up database: %w", err)
+	}
+
 	files, err := app.DB.Queries.GetAllFiles(ctx)
 	if err != nil {
 		return fmt.Errorf("listing archive files: %w", err)
@@ -92,11 +100,6 @@ func runBackup(ctx context.Context, app *core.App, backupPath string) error {
 
 	if err := backupObjects(ctx, app, backupPath, files); err != nil {
 		return err
-	}
-
-	dbBackupPath := filepath.Join(backupPath, "gochive.db")
-	if err := backupDatabase(ctx, app.DB.DB, dbBackupPath); err != nil {
-		return fmt.Errorf("backing up database: %w", err)
 	}
 
 	slog.Info("backup completed", "path", backupPath, "files", len(files))
@@ -111,12 +114,21 @@ func backupObjects(ctx context.Context, app *core.App, backupPath string, files 
 		idStr := fmt.Sprintf("%d", file.ID)
 
 		g.Go(func() error {
-			return copyOne(ctx, app, backupPath, "files", idStr)
+			err := copyOne(ctx, app, backupPath, "files", idStr)
+			if err != nil {
+				slog.Error("backup failed", "id", file.ID, "filename", file.Filename, "error", err)
+			}
+			return err
 		})
 
-		if !strings.HasSuffix(file.Filename, ".md") {
+		if !utils.IsMarkdown(file.Filename) {
 			g.Go(func() error {
-				return copyOne(ctx, app, backupPath, "images", idStr)
+				err := copyOne(ctx, app, backupPath, "images", idStr)
+				if errors.Is(err, core.ErrNotFound) {
+					slog.Warn("skipping missing thumbnail, it can be recreated with generate", "id", file.ID)
+					return nil
+				}
+				return err
 			})
 		}
 	}
@@ -127,7 +139,13 @@ func copyOne(ctx context.Context, app *core.App, backupPath, prefix, idStr strin
 	objKey := path.Join(prefix, idStr)
 	localPath := filepath.Join(backupPath, prefix, idStr)
 
-	if _, err := os.Stat(localPath); err == nil {
+	size, err := app.Storage.ItemSize(ctx, objKey)
+	if err != nil {
+		return fmt.Errorf("stat %s: %w", objKey, err)
+	}
+
+	// Compare sizes to replace truncated copies left by older versions.
+	if info, err := os.Stat(localPath); err == nil && info.Size() == size {
 		slog.Info("skipping, already backed up", "item", objKey)
 		return nil
 	}
@@ -138,13 +156,7 @@ func copyOne(ctx context.Context, app *core.App, backupPath, prefix, idStr strin
 	}
 	defer obj.Reader.Close()
 
-	f, err := os.Create(localPath)
-	if err != nil {
-		return fmt.Errorf("create %s: %w", localPath, err)
-	}
-	defer f.Close()
-
-	if _, err := io.Copy(f, obj.Reader); err != nil {
+	if err := utils.WriteFileAtomic(localPath, obj.Reader); err != nil {
 		return fmt.Errorf("copy %s: %w", objKey, err)
 	}
 
@@ -200,7 +212,7 @@ func restoreObjects(ctx context.Context, app *core.App, localDir, prefix string)
 	g.SetLimit(backupConcurrency)
 
 	for _, entry := range entries {
-		if entry.IsDir() {
+		if entry.IsDir() || strings.HasSuffix(entry.Name(), utils.TempSuffix) {
 			continue
 		}
 		name := entry.Name()
@@ -219,9 +231,16 @@ func restoreObjects(ctx context.Context, app *core.App, localDir, prefix string)
 				return fmt.Errorf("stat %s: %w", localPath, err)
 			}
 
+			head := make([]byte, 512)
+			n, err := f.ReadAt(head, 0)
+			if err != nil && err != io.EOF {
+				return fmt.Errorf("read %s: %w", localPath, err)
+			}
+
 			if err := app.Storage.PutItem(ctx, objKey, &core.Object{
-				Length: info.Size(),
-				Reader: f,
+				Length:      info.Size(),
+				ContentType: utils.DetectContentType(head[:n]),
+				Reader:      f,
 			}); err != nil {
 				return fmt.Errorf("put %s: %w", objKey, err)
 			}
@@ -241,14 +260,8 @@ func copyFile(src, dst string) error {
 	}
 	defer in.Close()
 
-	out, err := os.Create(dst)
-	if err != nil {
-		return fmt.Errorf("create %s: %w", dst, err)
-	}
-	defer out.Close()
-
-	if _, err := io.Copy(out, in); err != nil {
+	if err := utils.WriteFileAtomic(dst, in); err != nil {
 		return fmt.Errorf("copy %s to %s: %w", src, dst, err)
 	}
-	return out.Sync()
+	return nil
 }

@@ -8,7 +8,6 @@ import (
 	"path"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	"github.com/0xMoonrise/gochive/internal/core"
 	"github.com/0xMoonrise/gochive/internal/database"
@@ -92,7 +91,7 @@ func UploadFile(app *core.App) http.HandlerFunc {
 			return
 		}
 
-		if strings.HasSuffix(filename, ".md") {
+		if utils.IsMarkdown(filename) {
 			if err := tx.Commit(); err != nil {
 				slog.Error("failed to commit transaction on markdown commit", "error", err)
 				Error(w, http.StatusInternalServerError, "Something went wrong")

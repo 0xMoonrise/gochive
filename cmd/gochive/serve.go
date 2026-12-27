@@ -36,6 +36,11 @@ func newServerCmd() *cobra.Command {
 
 			slog.Info("server ready", "addr", addr)
 
+			if ip := net.ParseIP(app.Config.Host); !app.Config.Auth.Enabled() &&
+				app.Config.Host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+				slog.Warn("authentication is disabled: anyone who can reach this address can read and delete files")
+			}
+
 			go utils.WarmUpThumbnails()
 
 			server := server.NewServer(app)

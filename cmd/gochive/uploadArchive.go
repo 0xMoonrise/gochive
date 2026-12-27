@@ -161,7 +161,7 @@ func downloadFile(ctx context.Context, url *url.URL, app *core.App) error {
 	if err := app.Storage.PutItem(ctx, objKey, obj); err != nil {
 		return err
 	}
-	if path.Ext(filename) == ".md" {
+	if utils.IsMarkdown(filename) {
 		slog.Info("A Markdown file does not require a thumbnail to be generated.")
 		slog.Info("File successfully uploaded", "id", key)
 		return tx.Commit()

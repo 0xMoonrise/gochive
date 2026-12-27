@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 )
 
 type clientS3 struct {
@@ -20,13 +22,33 @@ type clientS3 struct {
 	conf     *cfg.S3ClientConfig
 }
 
+func s3NotFound(err error) error {
+	var noSuchKey *types.NoSuchKey
+	var notFound *types.NotFound
+	if errors.As(err, &noSuchKey) || errors.As(err, &notFound) {
+		return fmt.Errorf("%w: %w", ErrNotFound, err)
+	}
+	return err
+}
+
+func (c *clientS3) ItemSize(ctx context.Context, objKey string) (int64, error) {
+	result, err := c.S3Client.HeadObject(ctx, &s3.HeadObjectInput{
+		Bucket: aws.String(c.conf.Bucket),
+		Key:    aws.String(objKey),
+	})
+	if err != nil {
+		return 0, s3NotFound(err)
+	}
+	return aws.ToInt64(result.ContentLength), nil
+}
+
 func (c *clientS3) GetItem(ctx context.Context, objKey string) (obj *Object, err error) {
 	result, err := c.S3Client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(c.conf.Bucket),
 		Key:    aws.String(objKey),
 	})
 	if err != nil {
-		return nil, err
+		return nil, s3NotFound(err)
 	}
 
 	obj = &Object{Reader: result.Body}
@@ -94,7 +116,6 @@ func (app App) NewS3Client() (*clientS3, error) {
 	client := s3.NewFromConfig(conf, func(o *s3.Options) {
 		o.BaseEndpoint = aws.String(app.Config.S3.S3Endpoint)
 		o.UsePathStyle = true
-		o.EndpointOptions.DisableHTTPS = true
 		o.DisableLogOutputChecksumValidationSkipped = true
 	})
 

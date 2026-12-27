@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"path"
 	"strconv"
-	"strings"
 
 	"github.com/0xMoonrise/gochive/internal/core"
+	"github.com/0xMoonrise/gochive/internal/utils"
 )
 
 func DeleteFile(app *core.App) http.HandlerFunc {
@@ -15,24 +15,21 @@ func DeleteFile(app *core.App) http.HandlerFunc {
 		idParam := r.PathValue("id")
 		id, err := strconv.Atoi(idParam)
 		if err != nil {
-			slog.Warn("error trying to parse the page number",
-				"error", err)
-			Error(w, http.StatusInternalServerError, "Something went wrong... ")
+			slog.Warn("invalid id param", "raw", idParam)
+			Error(w, http.StatusBadRequest, "Something went wrong... ")
 			return
 		}
 
 		filename, err := app.DB.Queries.GetArchiveById(r.Context(), id)
 		if err != nil {
-			slog.Error("something went wrong fetching the file on DeleteFile",
-				"error", err)
-			Error(w, http.StatusBadRequest, "Something went wrong... ")
+			lookupError(w, err, id)
 			return
 		}
 
 		if err := app.DB.Queries.DeleteFile(r.Context(), id); err != nil {
 			slog.Error("something went wrong while trying to delete a file",
 				"error", err)
-			Error(w, http.StatusBadRequest, "Something went wrong... ")
+			Error(w, http.StatusInternalServerError, "Something went wrong... ")
 			return
 		}
 
@@ -40,16 +37,16 @@ func DeleteFile(app *core.App) http.HandlerFunc {
 		if err := app.Storage.DelItem(r.Context(), objKey); err != nil {
 			slog.Error("something went wrong while trying to delete file from storage",
 				"error", err)
-			Error(w, http.StatusBadRequest, "Something went wrong... ")
+			Error(w, http.StatusInternalServerError, "Something went wrong... ")
 			return
 		}
 
-		if !strings.HasSuffix(filename, ".md") {
+		if !utils.IsMarkdown(filename) {
 			objKey = path.Join("images", idParam)
 			if err := app.Storage.DelItem(r.Context(), objKey); err != nil {
 				slog.Error("something went wrong while trying to delete image from storage",
 					"error", err)
-				Error(w, http.StatusBadRequest, "Something went wrong... ")
+				Error(w, http.StatusInternalServerError, "Something went wrong... ")
 				return
 			}
 		}

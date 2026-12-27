@@ -259,12 +259,13 @@ function createCardElement(file) {
   title.className = "card-title";
   title.textContent = file.filename;
 
-  if (file.filename.includes('.pdf')) {
+  const filename = file.filename.toLowerCase();
+  if (filename.endsWith('.pdf')) {
     const img = document.createElement("img");
     img.className = "card-thumbnail";
     img.src = `images/${file.id}`;
     card.appendChild(img);
-  } else if (file.filename.includes('.md')) {
+  } else if (filename.endsWith('.md')) {
     const iframe = document.createElement("iframe");
     iframe.className = "card-thumbnail";
     iframe.src = `/view/${file.id}`;

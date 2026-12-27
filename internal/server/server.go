@@ -27,6 +27,9 @@ func NewServer(app *core.App) http.Handler {
 	r := NewEngine()
 
 	r.Use(middleware.Logger)
+	r.Use(noSniff)
+	r.Use(basicAuth(app.Config.Auth))
+	r.Use(http.NewCrossOriginProtection().Handler)
 	r.Use(injectContentCSS)
 
 	FileServer(r, "/static", "./static")

@@ -3,7 +3,6 @@ package handlers
 import (
 	"database/sql"
 	"log/slog"
-	"math"
 	"net/http"
 	"strconv"
 
@@ -35,7 +34,7 @@ func SearchFiles(app *core.App) http.HandlerFunc {
 			return
 		}
 
-		pageLimit := int(math.Ceil(float64(pageElements) / float64(config.PAGE_SIZE)))
+		pageLimit := pageCount(pageElements)
 		if (page <= 0) || (page > pageLimit) {
 			Error(w, http.StatusNotFound, "page not found")
 			return
@@ -53,6 +52,10 @@ func SearchFiles(app *core.App) http.HandlerFunc {
 			slog.Error("cannot fetch the data from database", "error", err)
 			Error(w, http.StatusBadRequest, "something went wrong...")
 			return
+		}
+
+		if searched == nil {
+			searched = []database.SearchArchiveRow{} // encode as [] instead of null
 		}
 
 		JSON(w, http.StatusOK, FilesResponse{

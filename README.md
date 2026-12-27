@@ -55,6 +55,12 @@ port = "8080"
 # Directory where the SQLite database lives ($DATA/gochive.db)
 data = "/opt/gochive/"
 
+# Login for the web interface (HTTP basic auth). Without it, anyone who can
+# reach the server can read and delete your files.
+# [auth]
+# username = "..."
+# password = "..."
+
 # Filesystem storage (required if mode = 1)
 [fs]
 root = "/opt/gochive/"
@@ -73,10 +79,24 @@ root = "/opt/gochive/"
 | `mode` | Storage backend selector: `1` for local filesystem, `2` for S3-compatible storage. |
 | `host` / `port` | Address and port the HTTP server binds to. |
 | `data` | Where the SQLite database file lives (`$data/gochive.db`). |
+| `auth.username` / `auth.password` | Login for the web interface. Disabled if both are missing. |
 | `fs.root` | Where the filesystem storage backend keeps uploaded files (only used when `mode = 1`). |
 | `s3.*` | S3-compatible client settings, only used when `mode = 2`. |
 
 > `fs.root` and `data` are separate fields because storage and database location are decoupled by design. In most setups they point to the same path, but they can diverge, for example keeping the database on faster local disk while archived files live elsewhere.
+
+### Authentication
+
+Authentication is disabled by default, and the server logs a warning at startup if it listens on a network address without it. To enable HTTP basic authentication, set `auth.username` and `auth.password` in `config.toml`, or provide them via environment variables, which override the file:
+
+```bash
+GOCHIVE_USERNAME=...
+GOCHIVE_PASSWORD=...
+```
+
+Basic authentication sends the password with every request, so put gochive behind a reverse proxy with HTTPS if you access it from outside a trusted network. Requests that modify data are rejected when they come from another site, so the proxy must forward the original `Host` header.
+
+If you only use gochive from the same machine, you can also set `host = "127.0.0.1"`. With Docker, keep `0.0.0.0` in the config and publish the port with `-p 127.0.0.1:8080:8080` instead.
 
 ### S3 secrets
 
@@ -87,7 +107,9 @@ S3_ACCESS_KEY=...
 S3_SECRET_KEY=...
 ```
 
-This keeps credentials out of any file that persists on disk or gets baked into a container image, and makes rotating a key a matter of updating an env var rather than editing a config file on the server.
+The scheme of `s3.s3_endpoint` is respected: use `https://` to encrypt the traffic, or `http://` if your storage server does not support TLS.
+
+Keeping the keys in the environment keeps credentials out of any file that persists on disk or gets baked into a container image, and makes rotating a key a matter of updating an env var rather than editing a config file on the server.
 
 Run `gochive status` at any time to print the resolved configuration (mode, paths, and the relevant S3/filesystem settings) without starting the server.
 

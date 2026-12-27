@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,8 +14,20 @@ type Config struct {
 	Host string         `toml:"host"`
 	Port string         `toml:"port"`
 	Data string         `toml:"data"`
+	Auth AuthConfig     `toml:"auth"`
 	FS   FSClientConfig `toml:"fs"`
 	S3   S3ClientConfig `toml:"s3"`
+}
+
+// AuthConfig protects the server with HTTP basic authentication. It is
+// disabled when both fields are empty.
+type AuthConfig struct {
+	Username string `toml:"username"`
+	Password string `toml:"password"`
+}
+
+func (a AuthConfig) Enabled() bool {
+	return a.Username != "" && a.Password != ""
 }
 
 type FSClientConfig struct {
@@ -64,6 +77,18 @@ func LoadConfig() (*Config, error) {
 	}
 	if k := os.Getenv("S3_SECRET_KEY"); k != "" {
 		cfg.S3.SecretKey = k
+	}
+
+	if k := os.Getenv("GOCHIVE_USERNAME"); k != "" {
+		cfg.Auth.Username = k
+	}
+	if k := os.Getenv("GOCHIVE_PASSWORD"); k != "" {
+		cfg.Auth.Password = k
+	}
+
+	// Fail instead of silently serving everything without a password.
+	if (cfg.Auth.Username == "") != (cfg.Auth.Password == "") {
+		return nil, errors.New("auth needs both a username and a password")
 	}
 
 	return &cfg, nil

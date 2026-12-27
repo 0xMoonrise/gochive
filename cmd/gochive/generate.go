@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
-	"path/filepath"
 	"strconv"
 
 	"github.com/0xMoonrise/gochive/internal/config"
@@ -60,7 +59,7 @@ func generateOneThumbnail(ctx context.Context, app *core.App, arg string) error 
 		return err
 	}
 
-	if filepath.Ext(file.Filename) == ".md" {
+	if utils.IsMarkdown(file.Filename) {
 		slog.Warn("Cannot generate a thumbnail for a Markdown file", "id", file.ID)
 		return nil
 	}

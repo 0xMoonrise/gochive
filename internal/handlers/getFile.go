@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/0xMoonrise/gochive/internal/core"
+	"github.com/0xMoonrise/gochive/internal/utils"
 )
 
 func GetFile(app *core.App) http.HandlerFunc {
@@ -19,8 +20,9 @@ func GetFile(app *core.App) http.HandlerFunc {
 			return
 		}
 
-		if _, err := app.DB.Queries.GetArchiveById(r.Context(), id); err != nil {
-			Error(w, http.StatusNotFound, "Not found")
+		filename, err := app.DB.Queries.GetArchiveById(r.Context(), id)
+		if err != nil {
+			lookupError(w, err, id)
 			return
 		}
 
@@ -32,6 +34,13 @@ func GetFile(app *core.App) http.HandlerFunc {
 		}
 
 		defer obj.Reader.Close()
+
+		// Never trust the detected type: a Markdown file that contains HTML
+		// would run its scripts on this origin.
+		obj.ContentType = "application/pdf"
+		if utils.IsMarkdown(filename) {
+			obj.ContentType = "text/plain; charset=utf-8"
+		}
 
 		if err := fromStorageObject(w, obj); err != nil {
 			slog.Error("failed to stream file to response", "error", err, "id", id)

@@ -9,6 +9,12 @@ port = "8080"
 # Directory where the SQLite database and app data live
 data = "/opt/gochive/"
 
+# Login for the web interface (HTTP basic auth). Without it, anyone who can
+# reach the server can read and delete your files.
+# [auth]
+# username = "..."
+# password = "..."
+
 # Filesystem storage (required if mode = 1)
 [fs]
 root = "/opt/gochive/"

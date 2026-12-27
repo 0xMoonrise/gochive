@@ -13,8 +13,8 @@ func SetFavorite(app *core.App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, err := strconv.Atoi(r.PathValue("id"))
 		if err != nil {
-			slog.Warn("error trying to parse the page number", "error", err)
-			Error(w, http.StatusInternalServerError, "something went wrong")
+			slog.Warn("invalid id param", "error", err)
+			Error(w, http.StatusBadRequest, "something went wrong")
 			return
 		}
 
@@ -22,6 +22,11 @@ func SetFavorite(app *core.App) http.HandlerFunc {
 		if err != nil {
 			slog.Warn("error trying to parse the favorite bool", "error", err)
 			Error(w, http.StatusBadRequest, "something went wrong")
+			return
+		}
+
+		if _, err := app.DB.Queries.GetArchiveById(r.Context(), id); err != nil {
+			lookupError(w, err, id)
 			return
 		}
 
@@ -33,7 +38,7 @@ func SetFavorite(app *core.App) http.HandlerFunc {
 
 		if err != nil {
 			slog.Error("error trying to set the value to favorite", "error", err)
-			Error(w, http.StatusBadRequest, "something went wrong")
+			Error(w, http.StatusInternalServerError, "something went wrong")
 			return
 		}
 

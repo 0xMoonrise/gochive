@@ -1,13 +1,16 @@
 package handlers
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"html/template"
 	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
 
+	"github.com/0xMoonrise/gochive/internal/config"
 	"github.com/0xMoonrise/gochive/internal/core"
 )
 
@@ -38,6 +41,21 @@ func DecodeJSON[T any](w http.ResponseWriter, r *http.Request, maxBytes int64) (
 	dec.DisallowUnknownFields()
 	err := dec.Decode(&v)
 	return v, err
+}
+
+// pageCount returns at least one page, so an empty list is still a valid page.
+func pageCount(elements int) int {
+	return max(1, (elements+config.PAGE_SIZE-1)/config.PAGE_SIZE)
+}
+
+// lookupError answers a failed query for a single file.
+func lookupError(w http.ResponseWriter, err error, id int) {
+	if errors.Is(err, sql.ErrNoRows) {
+		Error(w, http.StatusNotFound, "Not found")
+		return
+	}
+	slog.Error("cannot fetch the file from database", "error", err, "id", id)
+	Error(w, http.StatusInternalServerError, "something went wrong")
 }
 
 func fromStorageObject(w http.ResponseWriter, obj *core.Object) error {

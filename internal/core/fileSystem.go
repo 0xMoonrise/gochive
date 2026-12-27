@@ -2,7 +2,10 @@ package core
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -14,13 +17,33 @@ type fsClient struct {
 	Path string
 }
 
+func notFound(err error) error {
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%w: %w", ErrNotFound, err)
+	}
+	return err
+}
+
+func (c *fsClient) ItemSize(ctx context.Context, objKey string) (int64, error) {
+	info, err := os.Stat(path.Join(c.Path, objKey))
+	if err != nil {
+		return 0, notFound(err)
+	}
+	return info.Size(), nil
+}
+
 func (c *fsClient) GetItem(ctx context.Context, objKey string) (obj *Object, err error) {
 	pathTo := path.Join(c.Path, objKey)
 
-	file, err := os.OpenFile(pathTo, os.O_RDONLY, 0644)
+	file, err := os.Open(pathTo)
 	if err != nil {
-		return
+		return nil, notFound(err)
 	}
+	defer func() {
+		if err != nil {
+			file.Close()
+		}
+	}()
 
 	info, err := file.Stat()
 	if err != nil {
@@ -34,27 +57,17 @@ func (c *fsClient) GetItem(ctx context.Context, objKey string) (obj *Object, err
 	buffer := make([]byte, sniff)
 	n, err := file.ReadAt(buffer, 0)
 	if err != nil && err != io.EOF {
-		return
+		return nil, err
 	}
 
 	obj.ContentType = utils.DetectContentType(buffer[:n])
 
 	obj.Reader = file
-	return
+	return obj, nil
 }
 
 func (c *fsClient) PutItem(ctx context.Context, objKey string, obj *Object) (err error) {
-	path := path.Join(c.Path, objKey)
-
-	f, err := os.Create(path)
-	if err != nil {
-		return
-	}
-
-	defer f.Close()
-	_, err = io.Copy(f, obj.Reader)
-
-	return
+	return utils.WriteFileAtomic(path.Join(c.Path, objKey), obj.Reader)
 }
 
 func (c *fsClient) DelItem(
@@ -63,7 +76,7 @@ func (c *fsClient) DelItem(
 ) (err error) {
 
 	path := path.Join(c.Path, objKey)
-	if err = os.Remove(path); err != nil {
+	if err = os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return
 	}
 	return nil

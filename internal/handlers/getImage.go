@@ -19,7 +19,7 @@ func GetImage(app *core.App) http.HandlerFunc {
 			return
 		}
 		if _, err := app.DB.Queries.GetArchiveById(r.Context(), id); err != nil {
-			Error(w, http.StatusNotFound, "Not found")
+			lookupError(w, err, id)
 			return
 		}
 
@@ -32,6 +32,9 @@ func GetImage(app *core.App) http.HandlerFunc {
 		}
 
 		defer obj.Reader.Close()
+
+		// Every thumbnail is encoded as WebP.
+		obj.ContentType = "image/webp"
 
 		if err := fromStorageObject(w, obj); err != nil {
 			slog.Error("failed to stream file to response", "error", err, "id", id)

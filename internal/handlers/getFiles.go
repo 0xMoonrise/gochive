@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"log/slog"
-	"math"
 	"net/http"
 	"strconv"
 
@@ -28,7 +27,7 @@ func GetFiles(app *core.App) http.HandlerFunc {
 			return
 		}
 
-		pageLimit := int(math.Ceil(float64(pageElements) / float64(config.PAGE_SIZE)))
+		pageLimit := pageCount(pageElements)
 		if (page <= 0) || (page > pageLimit) {
 			Error(w, http.StatusNotFound, "page not found")
 			return
@@ -44,6 +43,10 @@ func GetFiles(app *core.App) http.HandlerFunc {
 			slog.Error("error fetching the data from database", "error", err)
 			Error(w, http.StatusBadRequest, "something went wrong")
 			return
+		}
+
+		if pageDb == nil {
+			pageDb = []database.GetArchivePageRow{} // encode as [] instead of null
 		}
 
 		JSON(w, http.StatusOK, FilesResponse{

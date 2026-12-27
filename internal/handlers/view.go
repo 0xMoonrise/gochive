@@ -7,11 +7,11 @@ import (
 	"net/http"
 	"os"
 	"strconv"
-	"strings"
 	"sync"
 
 	"github.com/0xMoonrise/gochive/internal/config"
 	"github.com/0xMoonrise/gochive/internal/core"
+	"github.com/0xMoonrise/gochive/internal/utils"
 )
 
 var (
@@ -69,7 +69,7 @@ func View(app *core.App) http.HandlerFunc {
 			return
 		}
 
-		if strings.HasSuffix(filename, ".md") {
+		if utils.IsMarkdown(filename) {
 			render(w, app.Templates, "view_md.html", http.StatusOK, map[string]any{
 				"title": filename,
 				"id":    id,
