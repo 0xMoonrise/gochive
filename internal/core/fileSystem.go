@@ -32,6 +32,19 @@ func (c *fsClient) ItemSize(ctx context.Context, objKey string) (int64, error) {
 	return info.Size(), nil
 }
 
+func (c *fsClient) OpenItem(ctx context.Context, objKey string) (*Content, error) {
+	file, err := os.Open(path.Join(c.Path, objKey))
+	if err != nil {
+		return nil, notFound(err)
+	}
+	info, err := file.Stat()
+	if err != nil {
+		file.Close()
+		return nil, err
+	}
+	return &Content{ReadSeekCloser: file, ModTime: info.ModTime()}, nil
+}
+
 func (c *fsClient) GetItem(ctx context.Context, objKey string) (obj *Object, err error) {
 	pathTo := path.Join(c.Path, objKey)
 

@@ -159,3 +159,23 @@ func TestUnknownAndInvalidIDs(t *testing.T) {
 		require.Equal(t, want, send(h, httptest.NewRequest(http.MethodDelete, "/file/"+id, nil)).Code)
 	}
 }
+
+func TestFileSupportsRangeRequests(t *testing.T) {
+	h := newServer(t, config.AuthConfig{})
+	require.Equal(t, http.StatusOK, send(h, upload(t, "a.pdf", pdf)).Code)
+
+	req := httptest.NewRequest(http.MethodGet, "/file/1", nil)
+	w := send(h, req)
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Equal(t, "bytes", w.Header().Get("Accept-Ranges"))
+	require.Equal(t, pdf, w.Body.String())
+
+	req.Header.Set("Range", "bytes=5-7")
+	w = send(h, req)
+	require.Equal(t, http.StatusPartialContent, w.Code)
+	require.Equal(t, "application/pdf", w.Header().Get("Content-Type"))
+	require.Equal(t, pdf[5:8], w.Body.String())
+
+	req.Header.Set("Range", "bytes=999999-")
+	require.Equal(t, http.StatusRequestedRangeNotSatisfiable, send(h, req).Code)
+}

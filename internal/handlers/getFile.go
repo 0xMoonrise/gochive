@@ -27,23 +27,25 @@ func GetFile(app *core.App) http.HandlerFunc {
 		}
 
 		objKey := path.Join("files", paramID)
-		obj, err := app.Storage.GetItem(r.Context(), objKey)
+		content, err := app.Storage.OpenItem(r.Context(), objKey)
 		if err != nil {
+			slog.Warn("cannot open file", "error", err, "id", id)
 			Error(w, http.StatusNotFound, "Not found")
 			return
 		}
 
-		defer obj.Reader.Close()
+		defer content.Close()
 
 		// Never trust the detected type: a Markdown file that contains HTML
 		// would run its scripts on this origin.
-		obj.ContentType = "application/pdf"
+		contentType := "application/pdf"
 		if utils.IsMarkdown(filename) {
-			obj.ContentType = "text/plain; charset=utf-8"
+			contentType = "text/plain; charset=utf-8"
 		}
+		w.Header().Set("Content-Type", contentType)
 
-		if err := fromStorageObject(w, obj); err != nil {
-			slog.Error("failed to stream file to response", "error", err, "id", id)
-		}
+		// ServeContent answers range requests, so the PDF viewer can download
+		// only the parts it needs.
+		http.ServeContent(w, r, "", content.ModTime, content)
 	}
 }

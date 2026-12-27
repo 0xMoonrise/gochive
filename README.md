@@ -5,7 +5,8 @@ Gochive is a personal project to store, back up, and centralize PDF documents, b
 ## Features
 
 - Upload, search, favorite, edit, and delete files
-- PDF viewer (via pdf.js) with thumbnail generation (via pdfium, embedded as WebAssembly)
+- PDF viewer (via pdf.js) that downloads only the pages being viewed, so large files open quickly on slow connections
+- Thumbnail generation (via pdfium, embedded as WebAssembly)
 - Markdown viewer with syntax highlighting, Mermaid diagrams, and MathJax equations
 - Pluggable storage backend: local filesystem or S3-compatible storage
 - SQLite database, managed with goose migrations

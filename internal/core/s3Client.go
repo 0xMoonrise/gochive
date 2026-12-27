@@ -42,6 +42,25 @@ func (c *clientS3) ItemSize(ctx context.Context, objKey string) (int64, error) {
 	return aws.ToInt64(result.ContentLength), nil
 }
 
+func (c *clientS3) OpenItem(ctx context.Context, objKey string) (*Content, error) {
+	result, err := c.S3Client.HeadObject(ctx, &s3.HeadObjectInput{
+		Bucket: aws.String(c.conf.Bucket),
+		Key:    aws.String(objKey),
+	})
+	if err != nil {
+		return nil, s3NotFound(err)
+	}
+	return &Content{
+		ReadSeekCloser: &s3Reader{
+			ctx:    ctx,
+			client: c,
+			key:    objKey,
+			size:   aws.ToInt64(result.ContentLength),
+		},
+		ModTime: aws.ToTime(result.LastModified),
+	}, nil
+}
+
 func (c *clientS3) GetItem(ctx context.Context, objKey string) (obj *Object, err error) {
 	result, err := c.S3Client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(c.conf.Bucket),

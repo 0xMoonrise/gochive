@@ -38,6 +38,10 @@ var headInject = template.Must(template.New("viewer-head-inject").Parse(`<head>
 <script>
   document.addEventListener("webviewerloaded", function () {
     PDFViewerApplicationOptions.set("defaultUrl", {{.PDFURL}});
+    // Download only the pages being viewed. By default pdf.js also downloads
+    // the rest of the file, which delays the visible page on slow connections.
+    PDFViewerApplicationOptions.set("disableStream", true);
+    PDFViewerApplicationOptions.set("disableAutoFetch", true);
     PDFViewerApplication.setTitle = function () {
       document.title = {{.Title}};
     };
